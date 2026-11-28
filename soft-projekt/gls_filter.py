@@ -186,12 +186,22 @@ def plot_basic(cs, noise, f_cs, amp_gls, amp_raw, t, w, base, P, L, FS,
     ax2.legend(loc="upper right", fontsize=8)
     ax.grid(alpha=0.3)
 
+    # --- POPRAWKA: automatyczne dopasowanie zakresu osi X ---
+    max_val = np.percentile(np.concatenate([amp_raw, amp_gls]), 99.5)
+    max_val = np.ceil(max_val / 20) * 20  # zaokraglenie do ladnej wielokrotnosci 20
+    bins = np.arange(-20, max_val + 20, 4)
+    
+    # Ustalamy wspolna skale Y dla obu histogramow
+    counts_raw, _ = np.histogram(amp_raw, bins=bins)
+    counts_gls, _ = np.histogram(amp_gls, bins=bins)
+    max_y = max(counts_raw.max(), counts_gls.max()) * 1.1
+
     # (1,0) Histogram: surowy
     ax = axes[1, 0]
-    bins = base + np.arange(-50, 400, 4)
     ax.hist(amp_raw, bins=bins, color="0.5", alpha=0.85)
     ax.set_title(f"Amplitudy: surowy (sigma={sigma_raw:.2f})")
     ax.set_xlabel("ADC"); ax.set_ylabel("Liczba zdarzen")
+    ax.set_ylim(0, max_y)
     ax.grid(alpha=0.3)
 
     # (1,1) Histogram: GLS
@@ -199,6 +209,7 @@ def plot_basic(cs, noise, f_cs, amp_gls, amp_raw, t, w, base, P, L, FS,
     ax.hist(amp_gls, bins=bins, color="C3", alpha=0.85)
     ax.set_title(f"Amplitudy: GLS (sigma={sigma_opt:.2f})")
     ax.set_xlabel("ADC"); ax.set_ylabel("Liczba zdarzen")
+    ax.set_ylim(0, max_y)
     ax.grid(alpha=0.3)
 
     fig.suptitle(

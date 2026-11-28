@@ -84,25 +84,37 @@ def plot_amplitudes(amp_raw, amp_gls, outpath):
     """Obraz 2: histogramy, boxplot, FWHM."""
     fig, axes = plt.subplots(1, 3, figsize=(17, 5))
 
+    # Automatyczne dopasowanie zakresu osi X (99.5 percentyl)
+    max_val = np.percentile(np.concatenate([amp_raw, amp_gls]), 99.5)
+    max_val = np.ceil(max_val / 20) * 20
+    bins = np.arange(-20, max_val + 20, 4)
+
+    # Wspolna skala Y
+    counts_raw, _ = np.histogram(amp_raw, bins=bins)
+    counts_gls, _ = np.histogram(amp_gls, bins=bins)
+    max_y = max(counts_raw.max(), counts_gls.max()) * 1.1
+
     # (0) Histogram surowy
     ax = axes[0]
-    ax.hist(amp_raw, bins=60, color="0.5", alpha=0.85)
+    ax.hist(amp_raw, bins=bins, color="0.5", alpha=0.85)
     ax.set_title(f"Amplitudy: surowy (sigma={amp_raw.std():.2f})")
     ax.set_xlabel("ADC"); ax.set_ylabel("Liczba zdarzen")
+    ax.set_ylim(0, max_y)
     ax.grid(alpha=0.3)
 
     # (1) Histogram GLS
     ax = axes[1]
-    ax.hist(amp_gls, bins=60, color="C3", alpha=0.85)
+    ax.hist(amp_gls, bins=bins, color="C3", alpha=0.85)
     ax.set_title(f"Amplitudy: GLS (sigma={amp_gls.std():.2f})")
     ax.set_xlabel("ADC"); ax.set_ylabel("Liczba zdarzen")
+    ax.set_ylim(0, max_y)
     ax.grid(alpha=0.3)
 
     # (2) Boxplot + FWHM
     ax = axes[2]
     ax.boxplot([amp_raw, amp_gls], tick_labels=["Surowy", "GLS"], widths=0.5)
-    fw_r, _, _ = fwhm_from_hist(amp_raw)
-    fw_g, _, _ = fwhm_from_hist(amp_gls)
+    fw_r, _, _ = fwhm_from_hist(amp_raw, bins=bins)
+    fw_g, _, _ = fwhm_from_hist(amp_gls, bins=bins)
     ax.set_title(f"Rozrzut amplitud\nFWHM: surowy={fw_r:.1f}, GLS={fw_g:.1f}")
     ax.set_ylabel("ADC"); ax.grid(alpha=0.3)
 
@@ -171,6 +183,7 @@ def main():
 
     # Wyjscie filtra na szumie (do PSD/autokorelacji)
     f_noise = fftconvolve(noise, w[::-1], mode="valid")
+    noise_clean = noise[np.abs(noise - base) < 100]
 
     print("=" * 60)
     print("PODSUMOWANIE METRYK")
@@ -181,7 +194,8 @@ def main():
 
     plot_spectra(w, noise, f_noise, FS, f"{args.prefix}_analysis_spectra.png")
     plot_amplitudes(amp_raw, amp_gls, f"{args.prefix}_analysis_amplitudes.png")
-    plot_noise(noise, base, f"{args.prefix}_analysis_noise.png")
+    plot_noise(noise_clean, base, f"{args.prefix}_analysis_noise.png")
+    
 
 
 if __name__ == "__main__":

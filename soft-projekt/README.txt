@@ -23,7 +23,7 @@ pip install numpy scipy matplotlib pytest
 Unit testy:
 py -m pytest test_gls_unit.py -v
 
-Testy wizualne (wylresy):
+Testy wizualne (wykresy):
 py test_gls_visual.py
 
 Benchmark:
