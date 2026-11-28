@@ -45,19 +45,21 @@ def load_samples(path, max_dev=5000):
     if len(a) == 0:
         raise ValueError(f"Brak probek w pliku {path}")
     
-    # --- NOWY FRAGMENT: Odrzucanie gigantycznych skoków (błędów UART) ---
-    # Sprawdzamy różnicę między kolejnymi próbkami. Jeśli jest większa niż np. 100 ADC,
-    # to znaczy, że to błąd transmisji, a nie prawdziwy szum (który ma max 10-15 ADC).
-    diff = np.abs(np.diff(a))
+    # Repair isolated transmission spikes, not genuine signal transitions.
     bad = np.zeros(len(a), dtype=bool)
-    bad[1:] |= (diff > 100)  # skok do góry lub w dół
-    bad[:-1] |= (diff > 100) # skok do góry lub w dół
+    if len(a) >= 3:
+        left, right = a[:-2], a[2:]
+        isolated = (
+            (np.abs(a[1:-1] - left) > max_dev)
+            & (np.abs(a[1:-1] - right) > max_dev)
+            & (np.abs(left - right) <= max_dev)
+        )
+        bad[1:-1] = isolated
     
     if bad.any():
         good = np.flatnonzero(~bad)
         a[bad] = np.interp(np.flatnonzero(bad), good, a[good])
-        print(f"  -> Naprawiono {np.sum(bad)} bledow transmisji (duze skoki).")
-    # ---------------------------------------------------------------------
+        print(f"  -> Naprawiono {np.sum(bad)} bledow transmisji (izolowane skoki).")
 
     return a, int(bad.sum())
 
