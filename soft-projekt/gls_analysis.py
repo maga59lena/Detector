@@ -183,7 +183,6 @@ def plot_histogram_kev(amp_raw, amp_gls, outpath, kev_per_adc):
     # Pozycje pików są przeliczane z keV na ADC według podanej kalibracji.
     linie_kev = [
         (32.0, "32 keV (X-rays)", "C2"),
-        (184.3, "184.3 keV (backscatter)", "C1"),
     ]
 
     def draw_peak_lines(ax):
