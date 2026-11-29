@@ -18,7 +18,10 @@ import matplotlib.pyplot as plt
 def autocov(z, nlag, unbiased=True):
     z = z - z.mean()
     n = len(z)
-    denom = (n - np.arange(nlag)) if unbiased else n
+    if unbiased:
+        denom = (n - np.arange(nlag)).astype(float)
+    else:
+        denom = np.full(nlag, float(n))
     return np.array([np.dot(z[:n - k], z[k:]) / denom[k] for k in range(nlag)])
 
 
@@ -80,42 +83,40 @@ def plot_spectra(w, noise, f_noise, FS, outpath):
     print(f"Zapisano: {outpath}")
 
 
-def plot_amplitudes(amp_raw, amp_gls, outpath):
-    """Obraz 2: histogramy, boxplot, FWHM."""
+def plot_amplitudes(amp_raw, amp_gls, outpath, kev_per_adc):
+    """Obraz 2: histogramy, boxplot, FWHM (w keV)."""
     fig, axes = plt.subplots(1, 3, figsize=(17, 5))
 
-    # Automatyczne dopasowanie zakresu osi X (99.5 percentyl)
     max_val = np.percentile(np.concatenate([amp_raw, amp_gls]), 99.5)
     max_val = np.ceil(max_val / 20) * 20
-    bins = np.arange(-20, max_val + 20, 4)
+    bins = np.arange(0, max_val + 20, 2)  
 
-    # Wspolna skala Y
     counts_raw, _ = np.histogram(amp_raw, bins=bins)
     counts_gls, _ = np.histogram(amp_gls, bins=bins)
     max_y = max(counts_raw.max(), counts_gls.max()) * 1.1
 
-    # (0) Histogram surowy
     ax = axes[0]
     ax.hist(amp_raw, bins=bins, color="0.5", alpha=0.85)
     ax.set_title(f"Amplitudy: surowy (sigma={amp_raw.std():.2f})")
     ax.set_xlabel("ADC"); ax.set_ylabel("Liczba zdarzen")
-    ax.set_ylim(0, max_y)
-    ax.grid(alpha=0.3)
+    ax.set_ylim(0, max_y); ax.grid(alpha=0.3)
 
-    # (1) Histogram GLS
     ax = axes[1]
     ax.hist(amp_gls, bins=bins, color="C3", alpha=0.85)
     ax.set_title(f"Amplitudy: GLS (sigma={amp_gls.std():.2f})")
     ax.set_xlabel("ADC"); ax.set_ylabel("Liczba zdarzen")
-    ax.set_ylim(0, max_y)
-    ax.grid(alpha=0.3)
+    ax.set_ylim(0, max_y); ax.grid(alpha=0.3)
 
-    # (2) Boxplot + FWHM
     ax = axes[2]
     ax.boxplot([amp_raw, amp_gls], tick_labels=["Surowy", "GLS"], widths=0.5)
     fw_r, _, _ = fwhm_from_hist(amp_raw, bins=bins)
     fw_g, _, _ = fwhm_from_hist(amp_gls, bins=bins)
-    ax.set_title(f"Rozrzut amplitud\nFWHM: surowy={fw_r:.1f}, GLS={fw_g:.1f}")
+    
+    # Przeliczenie FWHM na keV
+    fw_r_kev = fw_r * kev_per_adc
+    fw_g_kev = fw_g * kev_per_adc
+    
+    ax.set_title(f"Rozrzut amplitud\nFWHM: surowy={fw_r_kev:.1f} keV, GLS={fw_g_kev:.1f} keV")
     ax.set_ylabel("ADC"); ax.grid(alpha=0.3)
 
     fig.suptitle("Porownanie rozdzielczosci energetycznej", fontsize=13, y=1.02)
@@ -161,11 +162,82 @@ def plot_noise(noise, base, outpath):
     plt.close(fig)
     print(f"Zapisano: {outpath}")
 
+def plot_histogram_kev(amp_raw, amp_gls, outpath, kev_per_adc):
+    """Generuje dwa osobne histogramy (surowy i GLS) z pionowymi liniami dla pików keV."""
+    import numpy as np
+    import matplotlib.pyplot as plt
+
+    # Tworzymy dwa panele obok siebie (1 wiersz, 2 kolumny)
+    fig, axes = plt.subplots(1, 2, figsize=(14, 6))
+
+    # Automatyczne dopasowanie zakresu osi X
+    max_val = np.percentile(np.concatenate([amp_raw, amp_gls]), 99.5)
+    max_val = np.ceil(max_val / 20) * 20
+    bins = np.arange(0, max_val + 20, 4)  
+    
+    # Wspólna skala Y, aby wykresy były porównywalne
+    counts_raw, _ = np.histogram(amp_raw, bins=bins)
+    counts_gls, _ = np.histogram(amp_gls, bins=bins)
+    max_y = max(counts_raw.max(), counts_gls.max()) * 1.1
+
+    # Pozycje pików są przeliczane z keV na ADC według podanej kalibracji.
+    linie_kev = [
+        (32.0, "32 keV (X-rays)", "C2"),
+        (184.3, "184.3 keV (backscatter)", "C1"),
+    ]
+
+    def draw_peak_lines(ax):
+        for kev, label, color in linie_kev:
+            adc_pos = kev / kev_per_adc
+            if ax.get_xlim()[0] <= adc_pos <= ax.get_xlim()[1]:
+                ax.axvline(adc_pos, color=color, ls="--", lw=1.5, alpha=0.9, label=label)
+
+        # Dodanie osi keV na górze
+        ax_kev = ax.twiny()
+        ax_kev.set_xlim(ax.get_xlim()[0] * kev_per_adc,
+                        ax.get_xlim()[1] * kev_per_adc)
+        ax_kev.set_xlabel("Energia [keV]", color="C0", fontsize=9)
+        ax_kev.tick_params(axis="x", labelcolor="C0")
+
+    # --- Panel 0: Surowy ---
+    ax = axes[0]
+    ax.hist(amp_raw, bins=bins, color="0.5", alpha=0.85)
+    ax.set_title(f"Amplitudy: surowy (sigma={amp_raw.std():.2f})")
+    ax.set_xlabel("ADC"); ax.set_ylabel("Liczba zdarzeń")
+    ax.set_ylim(0, max_y)
+    ax.grid(alpha=0.3)
+    draw_peak_lines(ax)
+    # Legenda dla linii (umieszczona w lewym górnym rogu)
+    ax.legend(loc="upper right", fontsize=8)
+
+    # --- Panel 1: GLS ---
+    ax = axes[1]
+    ax.hist(amp_gls, bins=bins, color="C3", alpha=0.85)
+    ax.set_title(f"Amplitudy: GLS (sigma={amp_gls.std():.2f})")
+    ax.set_xlabel("ADC"); ax.set_ylabel("Liczba zdarzeń")
+    ax.set_ylim(0, max_y)
+    ax.grid(alpha=0.3)
+    draw_peak_lines(ax)
+    ax.legend(loc="upper right", fontsize=8)
+
+    fig.suptitle("Histogram amplitud z zaznaczonymi pikami Cs-137", fontsize=13, y=1.02)
+    fig.tight_layout()
+    fig.savefig(outpath, dpi=140, bbox_inches="tight")
+    plt.close(fig)
+    print(f"Zapisano: {outpath}")
 
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--prefix", default="run")
+    ap.add_argument(
+        "--kev-per-adc",
+        type=float,
+        default=2.676,
+        help="Kalibracja energii w keV/ADC (domyślnie: 2.676)",
+    )
     args = ap.parse_args()
+    if args.kev_per_adc <= 0:
+        ap.error("--kev-per-adc musi być liczbą dodatnią")
 
     data = np.load(f"{args.prefix}_amplitudes.npz")
     with open(f"{args.prefix}_meta.json") as fh:
@@ -175,13 +247,11 @@ def main():
     amp_raw = data["amp_raw"]
     w = data["w"]
     noise = data["noise"]
-    P = int(data["P"])
-    FS = float(data["FS"])
     base = float(data["base"])
     sig_opt = float(data["sigma_opt"])
     sig_raw = float(data["sigma_raw"])
+    FS = float(data["FS"])
 
-    # Wyjscie filtra na szumie (do PSD/autokorelacji)
     f_noise = fftconvolve(noise, w[::-1], mode="valid")
     noise_clean = noise[np.abs(noise - base) < 100]
 
@@ -193,10 +263,11 @@ def main():
     print(f"Zysk SNR = {meta['snr_gain_db']:.2f} dB")
 
     plot_spectra(w, noise, f_noise, FS, f"{args.prefix}_analysis_spectra.png")
-    plot_amplitudes(amp_raw, amp_gls, f"{args.prefix}_analysis_amplitudes.png")
+    plot_amplitudes(amp_raw, amp_gls, f"{args.prefix}_analysis_amplitudes.png", args.kev_per_adc)
     plot_noise(noise_clean, base, f"{args.prefix}_analysis_noise.png")
-    
-
+    plot_histogram_kev(
+        amp_raw, amp_gls, f"{args.prefix}_histogram_kev.png", args.kev_per_adc
+    )
 
 if __name__ == "__main__":
     main()

@@ -189,8 +189,8 @@ def plot_basic(cs, noise, f_cs, amp_gls, amp_raw, t, w, base, P, L, FS,
     # --- POPRAWKA: automatyczne dopasowanie zakresu osi X ---
     max_val = np.percentile(np.concatenate([amp_raw, amp_gls]), 99.5)
     max_val = np.ceil(max_val / 20) * 20  # zaokraglenie do ladnej wielokrotnosci 20
-    bins = np.arange(-20, max_val + 20, 4)
-    
+    bins = np.arange(0, max_val + 20, 4)  # Biny co 4 ADC (zamiast co 2)
+
     # Ustalamy wspolna skale Y dla obu histogramow
     counts_raw, _ = np.histogram(amp_raw, bins=bins)
     counts_gls, _ = np.histogram(amp_gls, bins=bins)
