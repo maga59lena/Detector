@@ -163,11 +163,11 @@ def plot_noise(noise, base, outpath):
     print(f"Zapisano: {outpath}")
 
 def plot_histogram_kev(amp_raw, amp_gls, outpath, kev_per_adc):
-    """Generuje dwa osobne histogramy (surowy i GLS) z pionowymi liniami dla pików keV."""
+    """Generuje dwa osobne histogramy (surowy i GLS) z pionowymi liniami dla pików keV.
+       Wykres jest tylko wizualny - nie oblicza FWHM."""
     import numpy as np
     import matplotlib.pyplot as plt
 
-    # Tworzymy dwa panele obok siebie (1 wiersz, 2 kolumny)
     fig, axes = plt.subplots(1, 2, figsize=(14, 6))
 
     # Automatyczne dopasowanie zakresu osi X
@@ -175,44 +175,40 @@ def plot_histogram_kev(amp_raw, amp_gls, outpath, kev_per_adc):
     max_val = np.ceil(max_val / 20) * 20
     bins = np.arange(0, max_val + 20, 4)  
     
-    # Wspólna skala Y, aby wykresy były porównywalne
+    # Wspólna skala Y
     counts_raw, _ = np.histogram(amp_raw, bins=bins)
     counts_gls, _ = np.histogram(amp_gls, bins=bins)
     max_y = max(counts_raw.max(), counts_gls.max()) * 1.1
 
-    # Pozycje pików są przeliczane z keV na ADC według podanej kalibracji.
-    linie_kev = [
-        (32.0, "32 keV (X-rays)", "C2"),
-    ]
+    # Pozycje pików
+    linie_kev = [(32.0, "32 keV (X-rays)", "C2")]
 
     def draw_peak_lines(ax):
         for kev, label, color in linie_kev:
             adc_pos = kev / kev_per_adc
             if ax.get_xlim()[0] <= adc_pos <= ax.get_xlim()[1]:
                 ax.axvline(adc_pos, color=color, ls="--", lw=1.5, alpha=0.9, label=label)
-
-        # Dodanie osi keV na górze
         ax_kev = ax.twiny()
-        ax_kev.set_xlim(ax.get_xlim()[0] * kev_per_adc,
-                        ax.get_xlim()[1] * kev_per_adc)
+        ax_kev.set_xlim(ax.get_xlim()[0] * kev_per_adc, ax.get_xlim()[1] * kev_per_adc)
         ax_kev.set_xlabel("Energia [keV]", color="C0", fontsize=9)
         ax_kev.tick_params(axis="x", labelcolor="C0")
 
     # --- Panel 0: Surowy ---
     ax = axes[0]
     ax.hist(amp_raw, bins=bins, color="0.5", alpha=0.85)
-    ax.set_title(f"Amplitudy: surowy (sigma={amp_raw.std():.2f})")
+    # Tytuł bez FWHM
+    ax.set_title("Amplitudy: surowy")
     ax.set_xlabel("ADC"); ax.set_ylabel("Liczba zdarzeń")
     ax.set_ylim(0, max_y)
     ax.grid(alpha=0.3)
     draw_peak_lines(ax)
-    # Legenda dla linii (umieszczona w lewym górnym rogu)
     ax.legend(loc="upper right", fontsize=8)
 
     # --- Panel 1: GLS ---
     ax = axes[1]
     ax.hist(amp_gls, bins=bins, color="C3", alpha=0.85)
-    ax.set_title(f"Amplitudy: GLS (sigma={amp_gls.std():.2f})")
+    # Tytuł bez FWHM
+    ax.set_title("Amplitudy: GLS")
     ax.set_xlabel("ADC"); ax.set_ylabel("Liczba zdarzeń")
     ax.set_ylim(0, max_y)
     ax.grid(alpha=0.3)
