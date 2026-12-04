@@ -4,8 +4,9 @@ test_gls_visual.py -- Testy wizualne: generuje obrazy pokazujace,
 ze filtr dziala poprawnie. Kazdy obraz = jeden test.
 
 Uruchomienie:  python3 test_gls_visual.py
-Wynik:         test_*.png (6 obrazow)
+Wynik:         testy/test_*.png (6 obrazow)
 """
+import os
 import sys
 import numpy as np
 import matplotlib
@@ -15,6 +16,14 @@ from scipy.signal import fftconvolve
 
 sys.path.insert(0, ".")
 from gls_filter import design_filter, apply_filter, detect, build_template, P, N, L
+
+# Folder, do ktorego trafiaja wykresy
+OUTDIR = "testy"
+
+
+def out(name):
+    """Pelna sciezka pliku wyjsciowego w folderze OUTDIR."""
+    return os.path.join(OUTDIR, name)
 
 
 def make_pulse(amp, pos, n, shape=None):
@@ -55,9 +64,10 @@ def test_1_impulse_response():
     axes[1].set_title("Odpowiedz na impuls jednostkowy = w odwrocone")
     axes[1].set_xlabel("Pozycja"); axes[1].grid(alpha=0.3)
     fig.tight_layout()
-    fig.savefig("test_1_impulse_response.png", dpi=120)
+    path = out("test_1_impulse_response.png")
+    fig.savefig(path, dpi=120)
     plt.close(fig)
-    print("Zapisano test_1_impulse_response.png")
+    print(f"Zapisano {path}")
 
 
 def test_2_constant_rejected():
@@ -77,9 +87,10 @@ def test_2_constant_rejected():
     ax.set_xlabel("Probka"); ax.set_ylabel("ADC")
     ax.legend(); ax.grid(alpha=0.3)
     fig.tight_layout()
-    fig.savefig("test_2_constant_rejected.png", dpi=120)
+    path = out("test_2_constant_rejected.png")
+    fig.savefig(path, dpi=120)
     plt.close(fig)
-    print("Zapisano test_2_constant_rejected.png")
+    print(f"Zapisano {path}")
 
 
 def test_3_known_amplitude():
@@ -104,9 +115,10 @@ def test_3_known_amplitude():
     ax.set_xlabel("Probka"); ax.set_ylabel("ADC")
     ax.legend(); ax.grid(alpha=0.3)
     fig.tight_layout()
-    fig.savefig("test_3_known_amplitude.png", dpi=120)
+    path = out("test_3_known_amplitude.png")
+    fig.savefig(path, dpi=120)
     plt.close(fig)
-    print(f"Zapisano test_3_known_amplitude.png (max={f.max():.2f})")
+    print(f"Zapisano {path} (max={f.max():.2f})")
 
 
 def test_4_snr_improvement():
@@ -127,10 +139,10 @@ def test_4_snr_improvement():
     fig.suptitle(f"Redukcja szumu: {noise.std()/f.std():.2f}x "
                  f"({20*np.log10(noise.std()/f.std()):.1f} dB)")
     fig.tight_layout()
-    fig.savefig("test_4_snr_improvement.png", dpi=120)
+    path = out("test_4_snr_improvement.png")
+    fig.savefig(path, dpi=120)
     plt.close(fig)
-    print(f"Zapisano test_4_snr_improvement.png "
-          f"({noise.std()/f.std():.2f}x)")
+    print(f"Zapisano {path} ({noise.std()/f.std():.2f}x)")
 
 
 def test_5_detection():
@@ -160,9 +172,10 @@ def test_5_detection():
     ax.set_xlabel("Probka"); ax.set_ylabel("ADC")
     ax.legend(fontsize=8); ax.grid(alpha=0.3)
     fig.tight_layout()
-    fig.savefig("test_5_detection.png", dpi=120)
+    path = out("test_5_detection.png")
+    fig.savefig(path, dpi=120)
     plt.close(fig)
-    print(f"Zapisano test_5_detection.png "
+    print(f"Zapisano {path} "
           f"(wstawiono {len(positions)}, wykryto {len(events)})")
 
 
@@ -194,13 +207,16 @@ def test_6_white_vs_correlated():
     axes[1].set_ylabel("sigma")
     axes[1].grid(alpha=0.3)
     fig.tight_layout()
-    fig.savefig("test_6_white_vs_correlated.png", dpi=120)
+    path = out("test_6_white_vs_correlated.png")
+    fig.savefig(path, dpi=120)
     plt.close(fig)
-    print(f"Zapisano test_6_white_vs_correlated.png "
+    print(f"Zapisano {path} "
           f"(GLS/MF = {f_gls.std()/f_mf.std():.3f})")
 
 
 if __name__ == "__main__":
+    os.makedirs(OUTDIR, exist_ok=True)
+
     print("=" * 60)
     print("TESTY WIZUALNE GLS")
     print("=" * 60)

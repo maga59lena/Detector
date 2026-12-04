@@ -1,11 +1,14 @@
 #!/usr/bin/env python3
 """
 gls_filter.py -- Filtracja GLS/DPLMS + podstawowe wykresy.
-Zapisuje: run1_amplitudes.npz, run1_meta.json, run1_coeffs.py,
-          run1_filter_basic.png (4 panele: impuls, wzorzec, histogramy)
+Pliki danych zapisywane obok tego skryptu:
+    run1_amplitudes.npz, run1_meta.json, run1_coeffs.py
+Obrazy PNG zapisywane w folderze "wyniki" (obok skryptu):
+    wyniki/run1_filter_basic.png (4 panele: impuls, wzorzec, histogramy)
 """
 import argparse
 import json
+import os
 import numpy as np
 from scipy.linalg import toeplitz, solve
 from scipy.signal import find_peaks, fftconvolve
@@ -18,6 +21,11 @@ N = 40
 L = P + N + 1
 FS = 500e3
 NSIGMA = 5.0
+
+# Katalog, w ktorym lezy ten skrypt
+SCRIPT_DIR = os.path.dirname(os.path.abspath(__file__))
+# Folder na obrazy PNG
+PNG_DIR = os.path.join(SCRIPT_DIR, "wyniki")
 
 
 def load_samples(path, max_dev=5000):
@@ -44,7 +52,7 @@ def load_samples(path, max_dev=5000):
         a = np.array(vals, dtype=float)
     if len(a) == 0:
         raise ValueError(f"Brak probek w pliku {path}")
-    
+
     # Repair isolated transmission spikes, not genuine signal transitions.
     bad = np.zeros(len(a), dtype=bool)
     if len(a) >= 3:
@@ -55,7 +63,7 @@ def load_samples(path, max_dev=5000):
             & (np.abs(left - right) <= max_dev)
         )
         bad[1:-1] = isolated
-    
+
     if bad.any():
         good = np.flatnonzero(~bad)
         a[bad] = np.interp(np.flatnonzero(bad), good, a[good])
@@ -186,12 +194,12 @@ def plot_basic(cs, noise, f_cs, amp_gls, amp_raw, t, w, base, P, L, FS,
     ax2.legend(loc="upper right", fontsize=8)
     ax.grid(alpha=0.3)
 
-    # --- POPRAWKA: automatyczne dopasowanie zakresu osi X ---
+    # Automatyczne dopasowanie zakresu osi X
     max_val = np.percentile(np.concatenate([amp_raw, amp_gls]), 99.5)
     max_val = np.ceil(max_val / 20) * 20  # zaokraglenie do ladnej wielokrotnosci 20
-    bins = np.arange(0, max_val + 20, 4)  # Biny co 4 ADC (zamiast co 2)
+    bins = np.arange(0, max_val + 20, 4)  # Biny co 4 ADC
 
-    # Ustalamy wspolna skale Y dla obu histogramow
+    # Wspolna skala Y dla obu histogramow
     counts_raw, _ = np.histogram(amp_raw, bins=bins)
     counts_gls, _ = np.histogram(amp_gls, bins=bins)
     max_y = max(counts_raw.max(), counts_gls.max()) * 1.1
@@ -230,6 +238,12 @@ def main():
     ap.add_argument("--noise", required=True, nargs="+")
     ap.add_argument("--out-prefix", default="run")
     args = ap.parse_args()
+
+    # Pliki inne niz PNG: obok skryptu
+    data_prefix = os.path.join(SCRIPT_DIR, args.out_prefix)
+    # Pliki PNG: folder "wyniki" (nazwa pliku z samego prefiksu, bez katalogow)
+    os.makedirs(PNG_DIR, exist_ok=True)
+    png_prefix = os.path.join(PNG_DIR, os.path.basename(args.out_prefix))
 
     cs, nbad_cs = load_samples(args.cs)
     noise = np.concatenate([load_samples(p)[0] for p in args.noise])
@@ -276,14 +290,14 @@ def main():
     print(f"Zdarzen: {len(events)}, odrzucono: {rejected}")
     print(f"Mediana amplitudy: {np.median(amp_gls):.1f} ADC")
 
-    # Zapis danych
-    np.savez(f"{args.out_prefix}_amplitudes.npz",
+    # Zapis danych (obok skryptu)
+    np.savez(f"{data_prefix}_amplitudes.npz",
              amp_gls=amp_gls, amp_raw=amp_raw, events=events,
              w=w, t=t, P=P, N=N, L=L, FS=FS, base=base,
              sigma_opt=sig_opt, sigma_raw=sig_raw, thr=thr,
              noise=noise, cs=cs)
 
-    with open(f"{args.out_prefix}_meta.json", "w") as fh:
+    with open(f"{data_prefix}_meta.json", "w") as fh:
         json.dump({
             "n_cs": int(len(cs)), "n_noise": int(len(noise)),
             "n_events": int(len(events)), "n_rejected": int(rejected),
@@ -294,7 +308,7 @@ def main():
             "thr": float(thr), "P": P, "N": N, "L": L, "FS": FS,
         }, fh, indent=2)
 
-    with open(f"{args.out_prefix}_coeffs.py", "w") as fh:
+    with open(f"{data_prefix}_coeffs.py", "w") as fh:
         fh.write("# Wygenerowane przez gls_filter.py\n")
         fh.write(f"P = {P}\nN = {N}\n")
         fh.write(f"SIGMA_F = {sig_opt:.4f}\nAMP_MIN = {thr:.2f}\n")
@@ -303,13 +317,14 @@ def main():
             fh.write("    " + ", ".join(f"{v:.8g}" for v in w[i:i + 6]) + ",\n")
         fh.write("]\n")
 
-    # Wykresy podstawowe
+    # Wykresy podstawowe (PNG -> folder "wyniki")
     plot_basic(cs, noise, f_cs, amp_gls, amp_raw, t, w, base, P, L, FS,
                sig_raw, sig_opt, events,
-               f"{args.out_prefix}_filter_basic.png")
+               f"{png_prefix}_filter_basic.png")
 
-    print(f"\nZapisano: {args.out_prefix}_amplitudes.npz, _meta.json, "
-          f"_coeffs.py, _filter_basic.png")
+    print(f"\nZapisano obok skryptu: {data_prefix}_amplitudes.npz, "
+          f"_meta.json, _coeffs.py")
+    print(f"Zapisano PNG w: {PNG_DIR}")
 
 
 if __name__ == "__main__":

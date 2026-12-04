@@ -1,18 +1,29 @@
 #!/usr/bin/env python3
 """
 gls_analysis.py -- Analiza dzialania filtra GLS.
-Generuje trzy obrazy:
-  run1_analysis_spectra.png     -- |H(f)|, PSD przed/po, autokorelacje
-  run1_analysis_amplitudes.png  -- histogramy, boxplot, FWHM
-  run1_analysis_noise.png       -- przebieg szumu, histogram+Gauss, autokorelacja
+Dane wejsciowe (<prefix>_amplitudes.npz, <prefix>_meta.json) sa czytane
+z katalogu, w ktorym lezy ten skrypt (tam zapisuje je gls_filter.py).
+
+Generuje cztery obrazy w folderze "wyniki" (obok skryptu, mozna zmienic --outdir):
+  <prefix>_analysis_spectra.png     -- |H(f)|, PSD przed/po, autokorelacje
+  <prefix>_analysis_amplitudes.png  -- histogramy, boxplot, FWHM
+  <prefix>_analysis_noise.png       -- przebieg szumu, histogram+Gauss, autokorelacja
+  <prefix>_histogram_kev.png        -- histogramy amplitud z liniami pikow w keV
 """
 import argparse
 import json
+import os
+
 import numpy as np
-from scipy.signal import freqz, welch, fftconvolve, find_peaks
+from scipy.signal import freqz, welch, fftconvolve
 import matplotlib
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt
+
+# Katalog, w ktorym lezy ten skrypt
+SCRIPT_DIR = os.path.dirname(os.path.abspath(__file__))
+# Domyslny folder na obrazy PNG (ten sam co w gls_filter.py)
+PNG_DIR = os.path.join(SCRIPT_DIR, "wyniki")
 
 
 def autocov(z, nlag, unbiased=True):
@@ -89,7 +100,7 @@ def plot_amplitudes(amp_raw, amp_gls, outpath, kev_per_adc):
 
     max_val = np.percentile(np.concatenate([amp_raw, amp_gls]), 99.5)
     max_val = np.ceil(max_val / 20) * 20
-    bins = np.arange(0, max_val + 20, 2)  
+    bins = np.arange(0, max_val + 20, 2)
 
     counts_raw, _ = np.histogram(amp_raw, bins=bins)
     counts_gls, _ = np.histogram(amp_gls, bins=bins)
@@ -111,11 +122,11 @@ def plot_amplitudes(amp_raw, amp_gls, outpath, kev_per_adc):
     ax.boxplot([amp_raw, amp_gls], tick_labels=["Surowy", "GLS"], widths=0.5)
     fw_r, _, _ = fwhm_from_hist(amp_raw, bins=bins)
     fw_g, _, _ = fwhm_from_hist(amp_gls, bins=bins)
-    
+
     # Przeliczenie FWHM na keV
     fw_r_kev = fw_r * kev_per_adc
     fw_g_kev = fw_g * kev_per_adc
-    
+
     ax.set_title(f"Rozrzut amplitud\nFWHM: surowy={fw_r_kev:.1f} keV, GLS={fw_g_kev:.1f} keV")
     ax.set_ylabel("ADC"); ax.grid(alpha=0.3)
 
@@ -162,25 +173,23 @@ def plot_noise(noise, base, outpath):
     plt.close(fig)
     print(f"Zapisano: {outpath}")
 
-def plot_histogram_kev(amp_raw, amp_gls, outpath, kev_per_adc):
-    """Generuje dwa osobne histogramy (surowy i GLS) z pionowymi liniami dla pików keV.
-       Wykres jest tylko wizualny - nie oblicza FWHM."""
-    import numpy as np
-    import matplotlib.pyplot as plt
 
+def plot_histogram_kev(amp_raw, amp_gls, outpath, kev_per_adc):
+    """Dwa osobne histogramy (surowy i GLS) z pionowymi liniami dla pikow keV.
+       Wykres jest tylko wizualny - nie oblicza FWHM."""
     fig, axes = plt.subplots(1, 2, figsize=(14, 6))
 
     # Automatyczne dopasowanie zakresu osi X
     max_val = np.percentile(np.concatenate([amp_raw, amp_gls]), 99.5)
     max_val = np.ceil(max_val / 20) * 20
-    bins = np.arange(0, max_val + 20, 4)  
-    
-    # Wspólna skala Y
+    bins = np.arange(0, max_val + 20, 4)
+
+    # Wspolna skala Y
     counts_raw, _ = np.histogram(amp_raw, bins=bins)
     counts_gls, _ = np.histogram(amp_gls, bins=bins)
     max_y = max(counts_raw.max(), counts_gls.max()) * 1.1
 
-    # Pozycje pików
+    # Pozycje pikow
     linie_kev = [(32.0, "32 keV (X-rays)", "C2")]
 
     def draw_peak_lines(ax):
@@ -196,9 +205,8 @@ def plot_histogram_kev(amp_raw, amp_gls, outpath, kev_per_adc):
     # --- Panel 0: Surowy ---
     ax = axes[0]
     ax.hist(amp_raw, bins=bins, color="0.5", alpha=0.85)
-    # Tytuł bez FWHM
     ax.set_title("Amplitudy: surowy")
-    ax.set_xlabel("ADC"); ax.set_ylabel("Liczba zdarzeń")
+    ax.set_xlabel("ADC"); ax.set_ylabel("Liczba zdarzen")
     ax.set_ylim(0, max_y)
     ax.grid(alpha=0.3)
     draw_peak_lines(ax)
@@ -207,9 +215,8 @@ def plot_histogram_kev(amp_raw, amp_gls, outpath, kev_per_adc):
     # --- Panel 1: GLS ---
     ax = axes[1]
     ax.hist(amp_gls, bins=bins, color="C3", alpha=0.85)
-    # Tytuł bez FWHM
     ax.set_title("Amplitudy: GLS")
-    ax.set_xlabel("ADC"); ax.set_ylabel("Liczba zdarzeń")
+    ax.set_xlabel("ADC"); ax.set_ylabel("Liczba zdarzen")
     ax.set_ylim(0, max_y)
     ax.grid(alpha=0.3)
     draw_peak_lines(ax)
@@ -221,6 +228,7 @@ def plot_histogram_kev(amp_raw, amp_gls, outpath, kev_per_adc):
     plt.close(fig)
     print(f"Zapisano: {outpath}")
 
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--prefix", default="run")
@@ -228,14 +236,26 @@ def main():
         "--kev-per-adc",
         type=float,
         default=2.676,
-        help="Kalibracja energii w keV/ADC (domyślnie: 2.676)",
+        help="Kalibracja energii w keV/ADC (domyslnie: 2.676)",
+    )
+    ap.add_argument(
+        "--outdir",
+        default=PNG_DIR,
+        help="Folder na obrazy PNG (domyslnie: folder 'wyniki' obok skryptu)",
     )
     args = ap.parse_args()
     if args.kev_per_adc <= 0:
-        ap.error("--kev-per-adc musi być liczbą dodatnią")
+        ap.error("--kev-per-adc musi byc liczba dodatnia")
 
-    data = np.load(f"{args.prefix}_amplitudes.npz")
-    with open(f"{args.prefix}_meta.json") as fh:
+    os.makedirs(args.outdir, exist_ok=True)
+
+    # Dane wejsciowe leza obok skryptu (zapisuje je gls_filter.py)
+    data_prefix = os.path.join(SCRIPT_DIR, args.prefix)
+    # Nazwy PNG buduje z samego prefiksu, bez katalogow
+    png_name = os.path.basename(args.prefix)
+
+    data = np.load(f"{data_prefix}_amplitudes.npz")
+    with open(f"{data_prefix}_meta.json") as fh:
         meta = json.load(fh)
 
     amp_gls = data["amp_gls"]
@@ -257,12 +277,14 @@ def main():
     print(f"sigma_raw = {sig_raw:.4f}, sigma_opt = {sig_opt:.4f}")
     print(f"Zysk SNR = {meta['snr_gain_db']:.2f} dB")
 
-    plot_spectra(w, noise, f_noise, FS, f"{args.prefix}_analysis_spectra.png")
-    plot_amplitudes(amp_raw, amp_gls, f"{args.prefix}_analysis_amplitudes.png", args.kev_per_adc)
-    plot_noise(noise_clean, base, f"{args.prefix}_analysis_noise.png")
-    plot_histogram_kev(
-        amp_raw, amp_gls, f"{args.prefix}_histogram_kev.png", args.kev_per_adc
-    )
+    def out(name):
+        return os.path.join(args.outdir, f"{png_name}_{name}.png")
+
+    plot_spectra(w, noise, f_noise, FS, out("analysis_spectra"))
+    plot_amplitudes(amp_raw, amp_gls, out("analysis_amplitudes"), args.kev_per_adc)
+    plot_noise(noise_clean, base, out("analysis_noise"))
+    plot_histogram_kev(amp_raw, amp_gls, out("histogram_kev"), args.kev_per_adc)
+
 
 if __name__ == "__main__":
     main()

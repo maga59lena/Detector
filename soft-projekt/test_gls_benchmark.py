@@ -7,8 +7,9 @@ test_gls_benchmark.py -- Porownanie GLS z alternatywnymi metodami:
   - GLS (Twoja metoda)
 
 Uruchomienie:  python3 test_gls_benchmark.py
-Wynik:         test_benchmark.png + tabela w konsoli
+Wynik:         testy/test_benchmark.png + tabela w konsoli
 """
+import os
 import sys
 import numpy as np
 import matplotlib
@@ -18,6 +19,9 @@ from scipy.signal import find_peaks
 
 sys.path.insert(0, ".")
 from gls_filter import design_filter, apply_filter, detect, P, N, L
+
+# Folder, do ktorego trafiaja wykresy
+OUTDIR = "testy"
 
 
 def make_ar1_noise(n, rho, sigma, seed=0):
@@ -65,6 +69,8 @@ def raw_amplitude(x, base, positions):
 
 
 def main():
+    os.makedirs(OUTDIR, exist_ok=True)
+
     print("=" * 70)
     print("BENCHMARK: GLS vs alternatywy")
     print("=" * 70)
@@ -165,10 +171,11 @@ def main():
     axes[1].set_ylabel("amplituda zmierzona - rzeczywista [ADC]")
     axes[1].grid(axis="y", alpha=0.3)
 
+    outpath = os.path.join(OUTDIR, "test_benchmark.png")
     fig.tight_layout()
-    fig.savefig("test_benchmark.png", dpi=140)
+    fig.savefig(outpath, dpi=140)
     plt.close(fig)
-    print("\nZapisano: test_benchmark.png")
+    print(f"\nZapisano: {outpath}")
 
 
 if __name__ == "__main__":
