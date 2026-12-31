@@ -4,6 +4,7 @@ Projekt implementuje cyfrowy algorytm filtracji sygnału z detektora promieniowa
 
 Celem algorytmu jest redukcja szumu, poprawa rozdzielczości energetycznej (zmniejszenie FWHM) oraz ekstrakcja współczynników filtra gotowych do implementacji na mikrokontrolerze Raspberry Pi Pico.
 
+Na stan obecny kod działa bazując na zapisanych plikach. Zostanie przekształcony na język C i zmieniony algorytm, by działał w czasie rzeczywistym.
 ##Struktura projektu
 
 *   `gls_filter.py` – Główny skrypt filtracji. Wczytuje dane, buduje wzorzec impulsu, projektuje filtr GLS, wykrywa zdarzenia i zapisuje wyniki (współczynniki, amplitudy, podstawowe wykresy).
@@ -43,3 +44,4 @@ py gls_analysis.py --prefix run1
 * `run1_analysis_spectra.png` – Odpowiedź częstotliwościowa, PSD szumu przed/po, autokorelacje.
 * `run1_analysis_amplitudes.png` – Porównanie rozdzielczości (FWHM, boxplot).
 * `run1_analysis_noise.png` – Charakterystyka szumu wejściowego (histogram + dopasowanie Gaussa).
+* `run1_histogram_kev.png` - Histogramy z zaznaczoną energią 32 keV przed i po zastosowania filtracji GLS.
